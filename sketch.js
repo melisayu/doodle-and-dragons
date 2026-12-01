@@ -11,7 +11,7 @@ let W, H, CX, CY;                          // full-screen canvas size and centre
 const pad = {};                            // sketchpad rectangle in canvas units
 
 const state = {
-  spell: null, done: {}, offered: new Set(), anim: null,
+  spell: null, open: false, closed: new Set(), done: {}, offered: new Set(), anim: null,
   owned: new Set(['feather', 'incense', 'petals', 'cricket', 'sand']),
   stroke: [], drawing: false,
 };
@@ -79,6 +79,7 @@ function resetCast() {
 
 function selectSpell(spell) {
   state.spell = spell;
+  state.open = true;
   setNote('');
   resetCast();
   renderSpells();
@@ -106,16 +107,49 @@ function cast() {
 }
 
 // ---- UI ----
+const LEVEL_NAMES = ['Cantrips', '1st level', '2nd level', '3rd level'];
+const levelName = n => LEVEL_NAMES[n] || `${n}th level`;
+const COMPONENT_NAMES = { S: 'somatic', V: 'verbal', M: 'material' };
+
+// Expandable description
+function infoHtml(s) {
+  const tags = [s.school, s.ritual && 'Ritual', s.concentration && 'Concentration'].filter(Boolean).join(' · ');
+  const extra = [...s.comps].filter(c => !s.components.includes(c)).map(c => COMPONENT_NAMES[c]);
+  const material = s.material ? ` (${s.material})` : '';
+  return `<div class="info"><em>${levelName(s.level)} · ${tags}</em>
+    <p>Casting time: ${s.time}<br>Range: ${s.range}<br>Components: ${s.components.join(', ')}${material}<br>Duration: ${s.duration}</p>
+    ${s.desc.map(p => `<p>${p}</p>`).join('')}
+    ${s.higher ? `<p><b>At higher levels.</b> ${s.higher}</p>` : ''}
+    ${extra.length ? `<p><small>This game also asks for: ${extra.join(', ')}.</small></p>` : ''}</div>`;
+}
+
+function clickSpell(spell) {
+  if (state.anim) return;
+  if (spell !== state.spell) return selectSpell(spell);
+  state.open = !state.open;
+  renderSpells();
+}
+
 function renderSpells() {
   const list = $('spells');
   list.innerHTML = '';
-  SPELLS.forEach(spell => {
-    const li = document.createElement('li');
-    li.className = (spell === state.spell ? 'sel ' : '') + (hasMaterials(spell, state.owned) ? '' : 'locked');
-    li.innerHTML = `<span class="comps">${[...spell.comps].join(' ')}</span><b>${spell.name}</b><br><i>${spell.words}</i>` +
-      (spell.mats.length ? `<small>${materialText(spell)}</small>` : '');
-    li.onclick = () => selectSpell(spell);
-    list.appendChild(li);
+  [...new Set(SPELLS.map(s => s.level))].sort().forEach(level => {
+    const group = document.createElement('details');
+    group.open = !state.closed.has(level);
+    group.innerHTML = `<summary>${levelName(level)}</summary>`;
+    group.ontoggle = () => group.open ? state.closed.delete(level) : state.closed.add(level);
+    const ul = document.createElement('ul');
+    SPELLS.filter(s => s.level === level).forEach(spell => {
+      const li = document.createElement('li');
+      li.className = (spell === state.spell ? 'sel ' : '') + (hasMaterials(spell, state.owned) ? '' : 'locked');
+      li.innerHTML = `<span class="comps">${[...spell.comps].join(' ')}</span><b>${spell.name}</b><br><i>${spell.words}</i>` +
+        (spell.mats.length ? `<small>${materialText(spell)}</small>` : '') +
+        (spell === state.spell && state.open ? infoHtml(spell) : '');
+      li.onclick = () => clickSpell(spell);
+      ul.appendChild(li);
+    });
+    group.appendChild(ul);
+    list.appendChild(group);
   });
 }
 

@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>DnD Spellcaster</title>
+    <title>Pixel Spellcaster</title>
     <style>
       :root {
         --bg: #1b1730;
@@ -69,6 +69,21 @@
         list-style: none;
         margin: 0;
         padding: 0;
+      }
+      summary {
+        color: var(--gold);
+        cursor: pointer;
+        margin: 8px 0 4px;
+      }
+      .info {
+        margin-top: 6px;
+        padding-left: 8px;
+        border-left: 3px solid var(--edge);
+        font-size: 13px;
+        color: var(--ink);
+      }
+      .info p {
+        margin: 6px 0;
       }
       #spells li {
         padding: 6px;
@@ -174,7 +189,7 @@
     <main>
       <section>
         <h2>Spell tome</h2>
-        <ul id="spells"></ul>
+        <div id="spells"></div>
       </section>
 
       <section>

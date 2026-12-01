@@ -38,12 +38,55 @@ const GLYPHS = {
   cat: [[.1, 0], [.2, .3], [.8, .3], [.9, 0], [1, .7], [.5, 1], [0, .7], [.1, 0]],
 };
 
+// ---- Spell text ----
+const SRD = {
+ "Magic Missile": {
+  "level": 1,
+  "school": "Evocation",
+  "time": "1 action",
+  "range": "120 feet",
+  "duration": "Instantaneous",
+  "ritual": false,
+  "concentration": false,
+  "components": [
+   "V",
+   "S"
+  ],
+  "material": "",
+  "desc": [
+   "You create three glowing darts of magical force. Each dart hits a creature of your choice that you can see within range. A dart deals 1d4 + 1 force damage to its target. The darts all strike simultaneously, and you can direct them to hit one creature or several."
+  ],
+  "higher": "When you cast this spell using a spell slot of 2nd level or higher, the spell creates one more dart for each slot level above 1st."
+ },
+ "Sleep": {
+  "level": 1,
+  "school": "Enchantment",
+  "time": "1 action",
+  "range": "90 feet",
+  "duration": "1 minute",
+  "ritual": false,
+  "concentration": false,
+  "components": [
+   "V",
+   "S",
+   "M"
+  ],
+  "material": "A pinch of fine sand, rose petals, or a cricket.",
+  "desc": [
+   "This spell sends creatures into a magical slumber. Roll 5d8; the total is how many hit points of creatures this spell can affect. Creatures within 20 feet of a point you choose within range are affected in ascending order of their current hit points (ignoring unconscious creatures).",
+   "Starting with the creature that has the lowest current hit points, each creature affected by this spell falls unconscious until the spell ends, the sleeper takes damage, or someone uses an action to shake or slap the sleeper awake. Subtract each creatureâ€™s hit points from the total before moving on to the creature with the next lowest hit points. A creatureâ€™s hit points must be equal to or less than the remaining total for that creature to be affected.",
+   "Undead and creatures immune to being charmed arenâ€™t affected by this spell."
+  ],
+  "higher": "When you cast this spell using a spell slot of 2nd level or higher, roll an additional 2d8 for each slot level above 1st."
+ },
+};
+
 // ---- Spells: name, components, materials, incantation, glyph, animation key ----
 // materials: "a|b" = any one of, "," = all groups required
 const SPELLS = [
   ['Magic Missile', 'VS', '', 'Missilia arcana', 'arrow', 'missile'],
   ['Sleep', 'VSM', 'sand|petals|cricket', 'Somnus venit', 'zzz', 'sleep'],
 ].map(([name, comps, mats, words, glyph, anim]) => ({
-  name, comps, words, glyph, anim,
+  name, comps, words, glyph, anim, ...SRD[name],
   mats: mats ? mats.split(',').map(group => group.split('|')) : [],
 }));
