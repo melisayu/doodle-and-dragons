@@ -27,7 +27,6 @@ const almond = k => curve(40, t => {
 
 const GLYPHS = {
   eye: almond(.3),
-  feather: rotate(almond(.1), -Math.PI / 4),
   shield: [[0, 0], [1, 0], [1, .6], [.5, 1], [0, .6], [0, 0]],
   arrow: [[0, .5], [.6, .5], [.45, .3], [.6, .5], [.45, .7], [.6, .5], [.8, .3], [.9, .5], [.8, .7]],
   zzz: [[0, 0], [1, 0], [0, 1], [1, 1]],
@@ -35,11 +34,48 @@ const GLYPHS = {
     const r = i % 2 ? .6 : 1, a = i / 16 * TAU;
     return [Math.cos(a) * r, Math.sin(a) * r];
   }),
-  cat: [[.1, 0], [.2, .3], [.8, .3], [.9, 0], [1, .7], [.5, 1], [0, .7], [.1, 0]],
 };
 
-// ---- Spell text ----
+// ---- SPell text ----
 const SRD = {
+ "Detect Magic": {
+  "level": 1,
+  "school": "Divination",
+  "time": "1 action",
+  "range": "Self",
+  "duration": "Up to 10 minutes",
+  "ritual": true,
+  "concentration": true,
+  "components": [
+   "V",
+   "S"
+  ],
+  "material": "",
+  "desc": [
+   "For the duration, you sense the presence of magic within 30 feet of you. If you sense magic in this way, you can use your action to see a faint aura around any visible creature or object in the area that bears magic, and you learn its school of magic, if any.",
+   "The spell can penetrate most barriers, but it is blocked by 1 foot of stone, 1 inch of common metal, a thin sheet of lead, or 3 feet of wood or dirt."
+  ],
+  "higher": ""
+ },
+ "Mage Armor": {
+  "level": 1,
+  "school": "Abjuration",
+  "time": "1 action",
+  "range": "Touch",
+  "duration": "8 hours",
+  "ritual": false,
+  "concentration": false,
+  "components": [
+   "V",
+   "S",
+   "M"
+  ],
+  "material": "A piece of cured leather.",
+  "desc": [
+   "You touch a willing creature who isnâ€™t wearing armor, and a protective magical force surrounds it until the spell ends. The targetâ€™s base AC becomes 13 + its Dexterity modifier. The spell ends if the target dons armor or if you dismiss the spell as an action."
+  ],
+  "higher": ""
+ },
  "Magic Missile": {
   "level": 1,
   "school": "Evocation",
@@ -79,13 +115,35 @@ const SRD = {
   ],
   "higher": "When you cast this spell using a spell slot of 2nd level or higher, roll an additional 2d8 for each slot level above 1st."
  },
+ "Thunderwave": {
+  "level": 1,
+  "school": "Evocation",
+  "time": "1 action",
+  "range": "Self",
+  "duration": "Instantaneous",
+  "ritual": false,
+  "concentration": false,
+  "components": [
+   "V",
+   "S"
+  ],
+  "material": "",
+  "desc": [
+   "A wave of thunderous force sweeps out from you. Each creature in a 15-foot cube originating from you must make a constitution saving throw. On a failed save, a creature takes 2d8 thunder damage and is pushed 10 feet away from you. On a successful save, the creature takes half as much damage and isnâ€™t pushed.",
+   "In addition, unsecured objects that are completely within the area of effect are automatically pushed 10 feet away from you by the spellâ€™s effect, and the spell emits a thunderous boom audible out to 300 feet."
+  ],
+  "higher": "When you cast this spell using a spell slot of 2nd level or higher, the damage increases by 1d8 for each slot level above 1st."
+ },
 };
 
 // ---- Spells: name, components, materials, incantation, glyph, animation key ----
 // materials: "a|b" = any one of, "," = all groups required
 const SPELLS = [
+  ['Detect Magic', 'VS', '', 'Arcana revela', 'eye', 'detect'],
+  ['Mage Armor', 'VSM', 'leather', 'Armatura magi', 'shield', 'armor'],
   ['Magic Missile', 'VS', '', 'Missilia arcana', 'arrow', 'missile'],
   ['Sleep', 'VSM', 'sand|petals|cricket', 'Somnus venit', 'zzz', 'sleep'],
+  ['Thunderwave', 'VS', '', 'Tonitrus unda', 'spikes', 'thunder'],
 ].map(([name, comps, mats, words, glyph, anim]) => ({
   name, comps, words, glyph, anim, ...SRD[name],
   mats: mats ? mats.split(',').map(group => group.split('|')) : [],

@@ -229,6 +229,30 @@ function drawZ(x, y, steps) {
 
 // ---- Spell animations: each draws one frame for progress t (0..1) ----
 const ANIMATIONS = {
+  // Fog of coarse pixels sharpens into a clear magic pattern
+  detect(t) {
+    const cell = Math.max(PX * 2, Math.round(lerp(48, PX * 2, ease(t))));
+    const alpha = Math.min(1, (1 - t) * 4);
+    for (let y = 0; y < H; y += cell) for (let x = 0; x < W; x += cell) {
+      const dx = x + cell / 2 - CX, dy = y + cell / 2 - CY;
+      const v = Math.sin(Math.hypot(dx, dy) * .15) + Math.sin(Math.atan2(dy, dx) * 6 + Math.hypot(dx, dy) * .04);
+      if (v > .6) fill(rgba('#6ad0ff', .9 * alpha)); else if (v > -.2) fill(rgba('#3a3a8f', .6 * alpha)); else continue;
+      rect(x, y, cell, cell);
+    }
+  },
+
+  // Blinking blue frames around the screen
+  armor(t) {
+    const blink = Math.floor(t * 24);
+    for (let i = 0; i < 4; i++) {
+      if ((blink + i) % 2) continue;
+      const m = i * 7 + PX;
+      fill(rgba('#4ab0ff', envelope(t)));
+      rect(m, m, W - 2 * m, PX); rect(m, H - m - PX, W - 2 * m, PX);
+      rect(m, m, PX, H - 2 * m); rect(W - m - PX, m, PX, H - 2 * m);
+    }
+  },
+
   // Three missiles fly in, then burst with a ")" shock ring
   missile(t) {
     const flight = .4, stagger = .12, target = W * .78;
@@ -269,6 +293,24 @@ const ANIMATIONS = {
     });
     const s = (t * 1.5) % 1;
     for (let i = 0; i < 8; i++) { fill(rgba('#ffffff', (1 - i / 8) * e)); px(lerp(W, 0, s) + i * 4, lerp(0, H * .5, s) - i * 2); }
+  },
+
+  // Purple lightning strikes in from every edge
+  thunder(t) {
+    const e = envelope(t);
+    fill(rgba('#8a3aff', .25 * e * (.5 + .5 * Math.sin(t * 60)))); rect(0, 0, W, H);
+    randomSeed(Math.floor(t * 16));
+    for (let b = 0; b < 12; b++) {
+      const side = b % 4;
+      let x = side === 1 ? W : side === 3 ? 0 : random(W), y = side === 0 ? 0 : side === 2 ? H : random(H);
+      const len = Math.hypot(CX - x, CY - y), dx = (CX - x) / len, dy = (CY - y) / len;
+      for (let s = 0; s < random(12, 20); s++) {
+        x += dx * 4 + random(-4, 4); y += dy * 4 + random(-4, 4);
+        fill(rgba('#c58aff', e)); px(x, y, PX * 2);
+        fill(rgba('#ffffff', e)); px(x, y);
+      }
+    }
+    fill(rgba('#c58aff', 1 - t)); ring(CX, CY, t * W * .7, PX * 2);
   },
 };
 
