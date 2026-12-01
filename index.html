@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Pixel Spellcaster</title>
+    <title>DnD Spellcaster</title>
     <style>
       :root {
         --bg: #1b1730;
@@ -153,6 +153,33 @@
         background: var(--gold);
         color: #000;
       }
+      button.small {
+        width: auto;
+        font-size: 12px;
+        padding: 4px 8px;
+      }
+      .tools {
+        display: flex;
+        gap: 8px;
+        margin: 8px 0 0;
+      }
+      #picker {
+        margin: 8px 0;
+        padding: 8px;
+        border: 2px dashed var(--edge);
+      }
+      #pickList label {
+        display: block;
+        padding: 2px 0;
+        cursor: pointer;
+      }
+      select {
+        background: #000;
+        color: var(--ink);
+        border: 2px solid var(--edge);
+        font: inherit;
+        padding: 4px;
+      }
       button:disabled {
         opacity: 0.4;
         cursor: not-allowed;
@@ -189,6 +216,14 @@
     <main>
       <section>
         <h2>Spell tome</h2>
+        <button id="editSpells" class="small">Choose spells</button>
+        <div id="picker" hidden>
+          <label
+            >Level
+            <select id="levelFilter"></select
+          ></label>
+          <div id="pickList"></div>
+        </div>
         <div id="spells"></div>
       </section>
 
@@ -201,6 +236,12 @@
         </div>
         <p id="msg"></p>
         <div id="pad"></div>
+        <div class="tools">
+          <button id="drawGlyph" class="small" disabled>
+            Draw my own glyph
+          </button>
+          <button id="resetGlyph" class="small" disabled>Reset glyph</button>
+        </div>
         <p id="note"></p>
         <input type="text" id="typed" placeholder="Type your incantation" />
         <button id="cast" disabled>Cast</button>

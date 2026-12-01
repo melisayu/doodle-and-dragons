@@ -36,7 +36,9 @@ const GLYPHS = {
   }),
 };
 
-// ---- SPell text ----
+// ---- Official spell text ----
+// Source: System Reference Document 5.1 by Wizards of the Coast LLC, licensed under CC BY 4.0
+// (https://creativecommons.org/licenses/by/4.0/legalcode)
 const SRD = {
  "Detect Magic": {
   "level": 1,
@@ -72,7 +74,7 @@ const SRD = {
   ],
   "material": "A piece of cured leather.",
   "desc": [
-   "You touch a willing creature who isnâ€™t wearing armor, and a protective magical force surrounds it until the spell ends. The targetâ€™s base AC becomes 13 + its Dexterity modifier. The spell ends if the target dons armor or if you dismiss the spell as an action."
+   "You touch a willing creature who isn’t wearing armor, and a protective magical force surrounds it until the spell ends. The target’s base AC becomes 13 + its Dexterity modifier. The spell ends if the target dons armor or if you dismiss the spell as an action."
   ],
   "higher": ""
  },
@@ -110,8 +112,8 @@ const SRD = {
   "material": "A pinch of fine sand, rose petals, or a cricket.",
   "desc": [
    "This spell sends creatures into a magical slumber. Roll 5d8; the total is how many hit points of creatures this spell can affect. Creatures within 20 feet of a point you choose within range are affected in ascending order of their current hit points (ignoring unconscious creatures).",
-   "Starting with the creature that has the lowest current hit points, each creature affected by this spell falls unconscious until the spell ends, the sleeper takes damage, or someone uses an action to shake or slap the sleeper awake. Subtract each creatureâ€™s hit points from the total before moving on to the creature with the next lowest hit points. A creatureâ€™s hit points must be equal to or less than the remaining total for that creature to be affected.",
-   "Undead and creatures immune to being charmed arenâ€™t affected by this spell."
+   "Starting with the creature that has the lowest current hit points, each creature affected by this spell falls unconscious until the spell ends, the sleeper takes damage, or someone uses an action to shake or slap the sleeper awake. Subtract each creature’s hit points from the total before moving on to the creature with the next lowest hit points. A creature’s hit points must be equal to or less than the remaining total for that creature to be affected.",
+   "Undead and creatures immune to being charmed aren’t affected by this spell."
   ],
   "higher": "When you cast this spell using a spell slot of 2nd level or higher, roll an additional 2d8 for each slot level above 1st."
  },
@@ -129,11 +131,11 @@ const SRD = {
   ],
   "material": "",
   "desc": [
-   "A wave of thunderous force sweeps out from you. Each creature in a 15-foot cube originating from you must make a constitution saving throw. On a failed save, a creature takes 2d8 thunder damage and is pushed 10 feet away from you. On a successful save, the creature takes half as much damage and isnâ€™t pushed.",
-   "In addition, unsecured objects that are completely within the area of effect are automatically pushed 10 feet away from you by the spellâ€™s effect, and the spell emits a thunderous boom audible out to 300 feet."
+   "A wave of thunderous force sweeps out from you. Each creature in a 15-foot cube originating from you must make a constitution saving throw. On a failed save, a creature takes 2d8 thunder damage and is pushed 10 feet away from you. On a successful save, the creature takes half as much damage and isn’t pushed.",
+   "In addition, unsecured objects that are completely within the area of effect are automatically pushed 10 feet away from you by the spell’s effect, and the spell emits a thunderous boom audible out to 300 feet."
   ],
   "higher": "When you cast this spell using a spell slot of 2nd level or higher, the damage increases by 1d8 for each slot level above 1st."
- },
+ }
 };
 
 // ---- Spells: name, components, materials, incantation, glyph, animation key ----

@@ -10,10 +10,24 @@ const TEXT_SIZE = 14;
 let W, H, CX, CY;                          // full-screen canvas size and centre
 const pad = {};                            // sketchpad rectangle in canvas units
 
+// ---- Saved data (localStorage) ----
+const STORE_KEY = 'spellcaster.v1';
+const loadSaved = () => { try { return JSON.parse(localStorage.getItem(STORE_KEY)) || {}; } catch { return {}; } };
+const saved = loadSaved();
+
+function saveProgress() {
+  try { localStorage.setItem(STORE_KEY, JSON.stringify({ known: [...state.known], glyphs: state.glyphs })); }
+  catch { /* storage unavailable: the app still works, it just won't remember */ }
+}
+
 const state = {
   spell: null, open: false, closed: new Set(), done: {}, offered: new Set(), anim: null,
   owned: new Set(['feather', 'incense', 'petals', 'cricket', 'sand']),
   stroke: [], drawing: false,
+  recording: null,                          // { strokes: [] } while drawing a custom glyph
+  editing: false, levelFilter: 'all',
+  known: new Set(saved.known || []),        // spells the player picked
+  glyphs: saved.glyphs || {},               // custom glyphs: spell name -> two templates
 };
 
 const $ = id => document.getElementById(id);
@@ -58,7 +72,7 @@ const avgDistance = (a, b) => a.reduce((sum, p, i) => sum + Math.hypot(p[0] - b[
 // Closed shapes can be started anywhere, and any shape can be drawn backwards
 function glyphVariants(glyph) {
   const g = normalize(resample(glyph, RESAMPLE_POINTS));
-  const closed = Math.hypot(g[0][0] - g[g.length - 1][0], g[0][1] - g[g.length - 1][1]) < 0.1;
+  const closed = Math.hypot(g[0][0] - g[g.length - 1][0], g[0][1] - g[g.length - 1][1]) < 0.2;
   const shifts = closed ? [...g.keys()] : [0];
   return [g, [...g].reverse()].flatMap(path => shifts.map(s => [...path.slice(s), ...path.slice(0, s)]));
 }
@@ -67,6 +81,8 @@ function matchesGlyph(stroke, glyph) {
   const s = normalize(resample(stroke, RESAMPLE_POINTS));
   return glyphVariants(glyph).some(v => avgDistance(s, v) < MATCH_DISTANCE);
 }
+
+const glyphsFor = spell => state.glyphs[spell.name] || [GLYPHS[spell.glyph]];
 
 // ---- Casting flow ----
 const setNote = text => { $('note').textContent = text; };
@@ -80,6 +96,7 @@ function resetCast() {
 function selectSpell(spell) {
   state.spell = spell;
   state.open = true;
+  state.recording = null;
   setNote('');
   resetCast();
   renderSpells();
@@ -106,12 +123,78 @@ function cast() {
   renderStatus();
 }
 
+// ---- Custom glyphs: draw twice, saved in localStorage ----
+const toTemplate = stroke => normalize(resample(stroke, RESAMPLE_POINTS)).map(p => p.map(v => +v.toFixed(3)));
+
+function toggleRecording() {
+  if (!state.spell || !needs('S') || state.anim) return;
+  state.recording = state.recording ? null : { strokes: [] };
+  state.stroke = []; state.done.S = false;
+  setNote(state.recording ? 'Draw your glyph (1 of 2).' : '');
+  renderStatus();
+}
+
+function recordStroke() {
+  const strokes = state.recording.strokes;
+  if (state.stroke.length < MIN_STROKE_POINTS) { state.stroke = []; return setNote('Too short. Draw it again.'); }
+  strokes.push(state.stroke.map(p => p.slice()));
+  if (strokes.length === 1) return setNote('Now draw it once more (2 of 2).');
+  if (matchesGlyph(strokes[1], strokes[0])) {
+    state.glyphs[state.spell.name] = strokes.map(toTemplate);
+    state.recording = null; state.stroke = [];
+    saveProgress(); renderSpells();
+    setNote('Custom glyph saved. Draw it to cast.');
+  } else {
+    state.recording.strokes = [];
+    setNote('The two drawings differ too much. Start again (1 of 2).');
+  }
+}
+
+function resetGlyph() {
+  if (!state.spell) return;
+  delete state.glyphs[state.spell.name];
+  state.recording = null; state.stroke = []; state.done.S = false;
+  saveProgress(); renderSpells(); renderStatus();
+  setNote('Default glyph restored.');
+}
+
+// ---- Spell picker: filter by level, tick the spells you know ----
+function renderPicker() {
+  $('picker').hidden = !state.editing;
+  $('editSpells').textContent = state.editing ? 'Done' : 'Choose spells';
+  const list = $('pickList');
+  list.innerHTML = '';
+  SPELLS.filter(s => state.levelFilter === 'all' || String(s.level) === state.levelFilter).forEach(spell => {
+    const label = document.createElement('label');
+    const box = Object.assign(document.createElement('input'), { type: 'checkbox', checked: state.known.has(spell.name) });
+    box.onchange = () => togglePicked(spell, box.checked);
+    label.append(box, ` ${spell.name}`);
+    list.appendChild(label);
+  });
+}
+
+function togglePicked(spell, picked) {
+  picked ? state.known.add(spell.name) : state.known.delete(spell.name);
+  if (!picked && state.spell === spell) { state.spell = null; state.recording = null; resetCast(); }
+  saveProgress();
+  renderSpells();
+}
+
+function setupPicker() {
+  const levels = [...new Set(SPELLS.map(s => s.level))].sort();
+  $('levelFilter').innerHTML = '<option value="all">All levels</option>' +
+    levels.map(l => `<option value="${l}">${levelName(l)}</option>`).join('');
+  $('levelFilter').onchange = e => { state.levelFilter = e.target.value; renderPicker(); };
+  $('editSpells').onclick = () => { state.editing = !state.editing; renderPicker(); };
+  state.editing = state.known.size === 0;     // first visit: start by choosing spells
+}
+
 // ---- UI ----
 const LEVEL_NAMES = ['Cantrips', '1st level', '2nd level', '3rd level'];
 const levelName = n => LEVEL_NAMES[n] || `${n}th level`;
 const COMPONENT_NAMES = { S: 'somatic', V: 'verbal', M: 'material' };
 
-// Expandable description
+// Expandable official description
 function infoHtml(s) {
   const tags = [s.school, s.ritual && 'Ritual', s.concentration && 'Concentration'].filter(Boolean).join(' · ');
   const extra = [...s.comps].filter(c => !s.components.includes(c)).map(c => COMPONENT_NAMES[c]);
@@ -133,17 +216,20 @@ function clickSpell(spell) {
 function renderSpells() {
   const list = $('spells');
   list.innerHTML = '';
-  [...new Set(SPELLS.map(s => s.level))].sort().forEach(level => {
+  const mine = SPELLS.filter(s => state.known.has(s.name));
+  if (!mine.length) list.innerHTML = '<small>Your tome is empty. Choose spells to add.</small>';
+  [...new Set(mine.map(s => s.level))].sort().forEach(level => {
     const group = document.createElement('details');
     group.open = !state.closed.has(level);
     group.innerHTML = `<summary>${levelName(level)}</summary>`;
     group.ontoggle = () => group.open ? state.closed.delete(level) : state.closed.add(level);
     const ul = document.createElement('ul');
-    SPELLS.filter(s => s.level === level).forEach(spell => {
+    mine.filter(s => s.level === level).forEach(spell => {
       const li = document.createElement('li');
       li.className = (spell === state.spell ? 'sel ' : '') + (hasMaterials(spell, state.owned) ? '' : 'locked');
       li.innerHTML = `<span class="comps">${[...spell.comps].join(' ')}</span><b>${spell.name}</b><br><i>${spell.words}</i>` +
         (spell.mats.length ? `<small>${materialText(spell)}</small>` : '') +
+        (state.glyphs[spell.name] ? '<small>Custom glyph</small>' : '') +
         (spell === state.spell && state.open ? infoHtml(spell) : '');
       li.onclick = () => clickSpell(spell);
       ul.appendChild(li);
@@ -191,6 +277,10 @@ function renderStatus() {
     $('chip' + c).className = 'chip' + (!state.spell || !needs(c) ? ' na' : state.done[c] ? ' ok' : '');
   });
   const s = state.spell;
+  const custom = !!s && !!state.glyphs[s.name];
+  $('drawGlyph').disabled = !s || !needs('S') || !!state.anim;
+  $('drawGlyph').textContent = state.recording ? 'Cancel drawing' : custom ? 'Redraw my glyph' : 'Draw my own glyph';
+  $('resetGlyph').disabled = !custom || !!state.anim;
   $('cast').disabled = !ready();
   $('cast').classList.toggle('ready', !!ready());
   $('msg').textContent = !s ? 'Pick a spell from the tome.'
@@ -312,6 +402,7 @@ const ANIMATIONS = {
     }
     fill(rgba('#c58aff', 1 - t)); ring(CX, CY, t * W * .7, PX * 2);
   },
+
 };
 
 // ---- Sketchpad (a box in the page; drawn on the full-screen canvas) ----
@@ -329,8 +420,8 @@ function drawRune() {
 
 // The glyph hint is always shown until the gesture is accepted
 function drawHint() {
-  if (!state.spell || !needs('S') || state.done.S) return;
-  const g = normalize(resample(GLYPHS[state.spell.glyph], RESAMPLE_POINTS));
+  if (!state.spell || !needs('S') || state.done.S || state.recording) return;
+  const g = normalize(resample(glyphsFor(state.spell)[0], RESAMPLE_POINTS));
   fill(255, 255, 255, 80);
   g.forEach((p, i) => i % 2 === 0 && px(pad.cx + p[0] * pad.size * HINT_RATIO, pad.cy + p[1] * pad.size * HINT_RATIO));
 }
@@ -364,7 +455,10 @@ function setup() {
   $('typed').oninput = onType;
   $('typed').onkeydown = e => { if (e.key === 'Enter') cast(); };
   $('cast').onclick = cast;
-  renderSpells(); renderInventory(); renderStatus();
+  $('drawGlyph').onclick = toggleRecording;
+  $('resetGlyph').onclick = resetGlyph;
+  setupPicker();
+  renderPicker(); renderSpells(); renderInventory(); renderStatus();
 }
 
 function draw() {
@@ -383,7 +477,7 @@ function draw() {
 
 // Mouse events also fire for touch in p5
 const inPad = () => mouseX >= pad.x && mouseX < pad.x + pad.w && mouseY >= pad.y && mouseY < pad.y + pad.h;
-const canDraw = () => state.spell && needs('S') && !state.anim && inPad();
+const canDraw = () => state.spell && (state.recording || needs('S')) && !state.anim && inPad();
 
 function mousePressed() {
   if (canDraw()) { state.drawing = true; state.stroke = [[mouseX, mouseY]]; }
@@ -396,8 +490,11 @@ function mouseDragged() {
 function mouseReleased() {
   if (!state.drawing) return;
   state.drawing = false;
-  state.done.S = state.stroke.length >= MIN_STROKE_POINTS && matchesGlyph(state.stroke, GLYPHS[state.spell.glyph]);
-  setNote(state.done.S ? 'Gesture accepted.' : 'Gesture not recognised. Draw it again.');
-  if (!state.done.S) state.stroke = [];
+  if (state.recording) recordStroke();
+  else {
+    state.done.S = state.stroke.length >= MIN_STROKE_POINTS && glyphsFor(state.spell).some(g => matchesGlyph(state.stroke, g));
+    setNote(state.done.S ? 'Gesture accepted.' : 'Gesture not recognised. Draw it again.');
+    if (!state.done.S) state.stroke = [];
+  }
   renderStatus();
 }
