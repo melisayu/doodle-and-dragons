@@ -154,6 +154,9 @@
         background: var(--gold);
         color: #000;
       }
+      #cast {
+        margin-top: 8px;
+      }
       button.small {
         width: auto;
         font-size: 12px;
@@ -244,7 +247,18 @@
           <button id="resetGlyph" class="small" disabled>Reset glyph</button>
         </div>
         <p id="note"></p>
-        <input type="text" id="typed" placeholder="Type your incantation" />
+        <input
+          type="text"
+          id="typed"
+          maxlength="60"
+          placeholder="Type your incantation"
+        />
+        <div class="tools">
+          <button id="saveWords" class="small" disabled>
+            Save as my words
+          </button>
+          <button id="resetWords" class="small" disabled>Reset words</button>
+        </div>
         <button id="cast" disabled>Cast</button>
       </section>
 

@@ -7,6 +7,7 @@ const CLOUD_POINTS = 32, MIN_GESTURE_POINTS = 10, MATCH_DISTANCE = 0.09;   // lo
 const STROKE_PAUSE_MS = 800;              // pause this long after a stroke to finish the gesture
 const OUTLINE = '#1a1a2e', HIGHLIGHT = '#ffffff';
 const TEXT_SIZE = 14;
+const MAX_WORDS_LENGTH = 60;               // longest incantation a player can type or save
 
 let W, H, CX, CY;                          // full-screen canvas size and centre
 const pad = {};                            // sketchpad rectangle in canvas units
@@ -17,7 +18,7 @@ const loadSaved = () => { try { return JSON.parse(localStorage.getItem(STORE_KEY
 const saved = loadSaved();
 
 function saveProgress() {
-  try { localStorage.setItem(STORE_KEY, JSON.stringify({ known: [...state.known], glyphs: state.glyphs })); }
+  try { localStorage.setItem(STORE_KEY, JSON.stringify({ known: [...state.known], glyphs: state.glyphs, words: state.words })); }
   catch { /* storage unavailable: the app still works, it just won't remember */ }
 }
 
@@ -29,6 +30,7 @@ const state = {
   editing: false, levelFilter: 'all',
   known: new Set(saved.known || []),        // spells the player picked
   glyphs: saved.glyphs || {},               // custom glyphs: spell name -> two templates
+  words: saved.words || {},                 // custom incantations: spell name -> text
 };
 
 const $ = id => document.getElementById(id);
@@ -100,6 +102,7 @@ function cloudDistance(a, b) {
 const matchesGlyph = (strokes, glyph) => cloudDistance(prepare(strokes), prepare(strokesOf(glyph))) < MATCH_DISTANCE;
 
 const glyphsFor = spell => state.glyphs[spell.name] || [GLYPHS[spell.glyph]];
+const wordsFor = spell => state.words[spell.name] || spell.words;
 
 // ---- Casting flow ----
 function clearDrawing() {
@@ -199,6 +202,23 @@ function finishGesture() {
   renderStatus();
 }
 
+// ---- Custom incantations ----
+function saveWords() {
+  const text = $('typed').value.trim();
+  if (!state.spell || state.anim) return;
+  if (!text) return setNote('Type your words first, then save them.');
+  state.words[state.spell.name] = text;
+  saveProgress(); renderSpells(); renderStatus();
+  setNote('Incantation saved.');
+}
+
+function resetWords() {
+  if (!state.spell) return;
+  delete state.words[state.spell.name];
+  saveProgress(); renderSpells(); renderStatus();
+  setNote('Default incantation restored.');
+}
+
 // ---- Spell picker: filter by level, tick the spells you know ----
 function renderPicker() {
   $('picker').hidden = !state.editing;
@@ -231,6 +251,7 @@ function setupPicker() {
 }
 
 // ---- UI ----
+const esc = text => String(text).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);   // player text goes through innerHTML
 const LEVEL_NAMES = ['Cantrips', '1st level', '2nd level', '3rd level'];
 const levelName = n => LEVEL_NAMES[n] || `${n}th level`;
 const COMPONENT_NAMES = { S: 'somatic', V: 'verbal', M: 'material' };
@@ -268,7 +289,7 @@ function renderSpells() {
     mine.filter(s => s.level === level).forEach(spell => {
       const li = document.createElement('li');
       li.className = (spell === state.spell ? 'sel ' : '') + (hasMaterials(spell, state.owned) ? '' : 'locked');
-      li.innerHTML = `<span class="comps">${[...spell.comps].join(' ')}</span><b>${spell.name}</b><br><i>${spell.words}</i>` +
+      li.innerHTML = `<span class="comps">${[...spell.comps].join(' ')}</span><b>${spell.name}</b><br><i>${esc(wordsFor(spell))}</i>` +
         (spell.mats.length ? `<small>${materialText(spell)}</small>` : '') +
         (state.glyphs[spell.name] ? '<small>Custom glyph</small>' : '') +
         (spell === state.spell && state.open ? infoHtml(spell) : '');
@@ -322,6 +343,9 @@ function renderStatus() {
   $('drawGlyph').disabled = !s || !needs('S') || !!state.anim;
   $('drawGlyph').textContent = state.recording ? 'Cancel drawing' : custom ? 'Redraw my glyph' : 'Draw my own glyph';
   $('resetGlyph').disabled = !custom || !!state.anim;
+  $('typed').placeholder = s ? `Say: "${wordsFor(s)}"` : 'Type your incantation';
+  $('saveWords').disabled = !s || !!state.anim;
+  $('resetWords').disabled = !s || !state.words[s.name] || !!state.anim;
   $('cast').disabled = !ready();
   $('cast').classList.toggle('ready', !!ready());
   $('msg').textContent = !s ? 'Pick a spell from the tome.'
@@ -498,6 +522,9 @@ function setup() {
   $('cast').onclick = cast;
   $('drawGlyph').onclick = toggleRecording;
   $('resetGlyph').onclick = resetGlyph;
+  $('saveWords').onclick = saveWords;
+  $('resetWords').onclick = resetWords;
+  $('typed').maxLength = MAX_WORDS_LENGTH;
   setupPicker();
   renderPicker(); renderSpells(); renderInventory(); renderStatus();
 }
