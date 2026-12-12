@@ -37,7 +37,7 @@ const BOOK_VERSION = 1;
 const BOOK_FILENAME = 'spellbook.json';
 const JSON_INDENT = 2;
 const POINT_SIZE = 2;           // a point is [x, y]
-const DEFAULT_OWNED = ['feather', 'incense', 'petals', 'cricket', 'sand'];   // inventory on a first visit
+const DEFAULT_OWNED = [];       // inventory on a first visit: empty
 
 // ---- Display names ----
 const LEVEL_NAMES = ['Cantrips', '1st level', '2nd level', '3rd level'];

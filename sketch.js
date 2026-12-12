@@ -418,9 +418,10 @@ function drawHint() {
   });
 }
 
+// Strokes are stored relative to the pad, so they move with it when the page scrolls
 function drawStrokes() {
   fill(STROKE_COLOR);
-  [...state.strokes, state.stroke].forEach(stroke => stroke.forEach(([x, y]) => px(x, y, STROKE_SIZE)));
+  [...state.strokes, state.stroke].forEach(stroke => stroke.forEach(([x, y]) => px(pad.x + x, pad.y + y, STROKE_SIZE)));
 }
 
 // The typed incantation appears with the animation
@@ -485,6 +486,7 @@ function draw() {
 // ---- Mouse input (p5 also fires these for touch) ----
 const inPad = () => mouseX >= pad.x && mouseX < pad.x + pad.w && mouseY >= pad.y && mouseY < pad.y + pad.h;
 const canDraw = () => state.spell && (state.recording || needs('S')) && !state.anim && inPad();
+const padPoint = () => [mouseX - pad.x, mouseY - pad.y];   // mouse position measured from the pad's corner
 
 function mousePressed() {
   if (!canDraw()) return;
@@ -495,11 +497,11 @@ function mousePressed() {
     if (!state.recording) { state.done.S = false; renderStatus(); }
   }
   state.drawing = true;
-  state.stroke = [[mouseX, mouseY]];
+  state.stroke = [padPoint()];
 }
 
 function mouseDragged() {
-  if (state.drawing) state.stroke.push([mouseX, mouseY]);
+  if (state.drawing) state.stroke.push(padPoint());
 }
 
 function mouseReleased() {
