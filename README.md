@@ -1,12 +1,38 @@
-# Doodle & Dragons
+# Doodle & Dragons - DnD Spellcaster
 
-This is a small pixel-art spellbook for Dungeon & Dragons, a cooperative fantasy TTRPG (TableTop Role-Playing Game) game where players team up and play as fantasy heroes going on quests to tell an ongoing story. DnD has 12 core hero classes, and more than half of them are spellcasters who use magic in totally different way. This tool is specifically for spellcasters. To cast a spell you do what a real caster does: draw a gesture, speak (for now just through typing) the incantation, and offer the right material. If everything is in place, the whole screen will show a spell animation.
+This is a pixel-art spellbook for Dungeon & Dragons, a cooperative fantasy TTRPG (TableTop Role-Playing Game) game where players team up and play as fantasy heroes going on quests to tell an ongoing story, built with p5.js. DnD has 12 core hero classes, and more than half of them are spellcasters who use magic in totally different way. This tool is specifically for spellcasters.
 
-## Who the tool is for
+To cast a spell you do what a real caster does: draw a gesture (somatic - S), speak your incantation (verbal - V), and offer the right item (material - M). If everything is in place, the whole screen will show a unique spell animation.
+
+Beyond casting, it is a small creative tool:
+Players choose their own spellbook, draw their own multi-stroke symbols, write their own incantations, and share spellbooks as files.
+
+> This tool was made for the Creative Tool assignment in Creative Computation course, Leiden University.
+
+## Contents
+
+1. [Users and user requirements](#1-users-and-user-requirements)
+2. [What the tool does and how to use it](#2-what-the-tool-does-and-how-to-use-it)
+3. [Technical requirements and decisions](#3-technical-requirements-and-decisions)
+4. [The creative tool and examples](#4-the-creative-tool-and-examples)
+5. [How the code works](#5-how-the-code-works)
+6. [Extending it](#6-extending-it)
+
+## 1. Users and user requirements
+
+### Who the tool is for
 
 This tool is for DMs (Dungeon Masters) and players (more specifically spellcasters) who forgot spell components or just want to show fun effects when they cast a spell.
 
-## What the tool does
+| User                                  | Context                                                        | What they need                                                         |
+| ------------------------------------- | -------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| **New or low-level D&D player**       | At the table or at home, forgetting what a spell needs         | A quick list of spells, their components and their rules               |
+| **Creative player or Dungeon Master** | Wants spellcasting to feel like a ritual and make it their own | Their own symbols, their own words, effects they can show to the table |
+| **Casual visitor**                    | Curious, no D&D knowledge                                      | Something obvious to try, with instant visual reward                   |
+
+## 2. What the tool does and how to use it
+
+### What the tool does
 
 - Lets you **choose which spells you know** (filtered by level), so the tome only shows what you need.
 - Shows a **spell tome** grouped by spell level, with expandable official descriptions.
@@ -20,5 +46,26 @@ This tool is for DMs (Dungeon Masters) and players (more specifically spellcaste
   Current spells available (1st level): Detect Magic, Mage Armor, Magic Missile, Sleep, Thunderwave.
 
 <img width="2979" height="1665" alt="image" src="https://github.com/user-attachments/assets/df7e91d4-e56f-402f-9692-ee294c11f69b" />
+
+### How to use it
+
+1. Open `index.html` in a browser (double-click, or run `python3 -m http.server` in the folder and open `http://localhost:8000`) or just use live-server from your code editor. An internet connection is needed for p5.js.
+2. **Choose your spells.** Press _Choose spells_, pick a level in the filter, tick spells, press _Done_.
+3. **Click a spell** to select it. It expands to show the official description. Click again to collapse.
+4. **Draw the glyph** in the sketchpad. A faint dotted hint shows the shape. Lift your pen between strokes if the symbol has several, then **pause about a second**. The _Somatic_ tag turns green when it is accepted.
+5. **Type an incantation.** Any text works. The box suggests the spell's incantation. The _Verbal_ tag turns green.
+6. **Offer a material** (if the spell needs one). Tick the items you own, then click the one the spell needs. The _Material_ tag turns green.
+7. When every tag is green the **Cast** button turns gold. Press it (or Enter). Your words appear on screen during the animation.
+
+### Personalization
+
+You can personalize your own experience when using this tool.
+
+- Draw my own glyph -> You an draw your symbol twice (any number of strokes). Saved if both drawings match.
+- Reset glyph -> A default symbol is provided, so you can go back to the default symbol anytime.
+- Save as my words ->
+- Reset words ->
+- Export spellbook ->
+- Import spellbook ->
 
 ## Technical requirements
