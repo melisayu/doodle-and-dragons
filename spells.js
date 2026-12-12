@@ -36,9 +36,6 @@ const GLYPHS = {
   }),
 };
 
-// ---- Official spell text ----
-// Source: System Reference Document 5.1 by Wizards of the Coast LLC, licensed under CC BY 4.0
-// (https://creativecommons.org/licenses/by/4.0/legalcode)
 const SRD = {
  "Detect Magic": {
   "level": 1,

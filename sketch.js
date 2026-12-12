@@ -3,7 +3,8 @@ const PIXEL_SCALE = 3, PX = 2;             // each canvas pixel is shown PIXEL_S
 const STROKE_COLOR = '#ffd84a';
 const RUNE_RATIO = .42, HINT_RATIO = .55;  // relative to the sketchpad's shorter side
 const DURATION_MS = 4000;                  // every animation, under 5 seconds
-const RESAMPLE_POINTS = 48, MIN_STROKE_POINTS = 10, MATCH_DISTANCE = 0.25;
+const CLOUD_POINTS = 32, MIN_GESTURE_POINTS = 10, MATCH_DISTANCE = 0.09;   // lower = stricter
+const STROKE_PAUSE_MS = 800;              // pause this long after a stroke to finish the gesture
 const OUTLINE = '#1a1a2e', HIGHLIGHT = '#ffffff';
 const TEXT_SIZE = 14;
 
@@ -23,8 +24,8 @@ function saveProgress() {
 const state = {
   spell: null, open: false, closed: new Set(), done: {}, offered: new Set(), anim: null,
   owned: new Set(['feather', 'incense', 'petals', 'cricket', 'sand']),
-  stroke: [], drawing: false,
-  recording: null,                          // { strokes: [] } while drawing a custom glyph
+  strokes: [], stroke: [], drawing: false, settled: false, timer: null,   // the gesture being drawn
+  recording: null,                          // { gestures: [] } while drawing a custom glyph
   editing: false, levelFilter: 'all',
   known: new Set(saved.known || []),        // spells the player picked
   glyphs: saved.glyphs || {},               // custom glyphs: spell name -> two templates
@@ -37,26 +38,30 @@ const materialText = spell => spell.mats.map(g => g.map(id => ITEMS[id].name).jo
 const missing = () => [...'SVM'].filter(c => needs(c) && !state.done[c]);
 const ready = () => state.spell && !state.anim && missing().length === 0;
 
-// ---- $1-style gesture recognizer ----
-const pathLength = pts => pts.slice(1).reduce((sum, p, i) => sum + Math.hypot(p[0] - pts[i][0], p[1] - pts[i][1]), 0);
+// ---- $P point-cloud recognizer (multi-stroke) ----
+// A gesture is a list of strokes; a stroke is a list of [x, y] points.
+const strokesOf = glyph => Array.isArray(glyph[0][0]) ? glyph : [glyph];   // one stroke or several
+const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+const pathLength = pts => pts.slice(1).reduce((sum, p, i) => sum + dist(p, pts[i]), 0);
 
-function resample(input, n) {
-  const pts = input.map(p => p.slice());
-  const step = pathLength(pts) / (n - 1);
+// Resample all strokes together into n points, each tagged with its stroke number
+function resample(strokes, n) {
+  const pts = strokes.flatMap((s, id) => s.map(p => [p[0], p[1], id]));
+  const step = strokes.reduce((sum, s) => sum + pathLength(s), 0) / (n - 1);
   const out = [pts[0]];
   let acc = 0;
   for (let i = 1; i < pts.length; i++) {
-    const d = Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
+    if (pts[i][2] !== pts[i - 1][2]) continue;          // lifting the pen adds no length
+    const d = dist(pts[i - 1], pts[i]);
     if (d > 0 && acc + d >= step) {
       const t = (step - acc) / d;
-      const q = [pts[i - 1][0] + t * (pts[i][0] - pts[i - 1][0]), pts[i - 1][1] + t * (pts[i][1] - pts[i - 1][1])];
-      out.push(q);
-      pts.splice(i, 0, q);
+      out.push([pts[i - 1][0] + t * (pts[i][0] - pts[i - 1][0]), pts[i - 1][1] + t * (pts[i][1] - pts[i - 1][1]), pts[i][2]]);
+      pts.splice(i, 0, out[out.length - 1]);
       acc = 0;
     } else acc += d;
   }
   while (out.length < n) out.push(pts[pts.length - 1]);
-  return out;
+  return out.slice(0, n);
 }
 
 // Centre on the origin and scale the longest side to 1
@@ -64,31 +69,48 @@ function normalize(pts) {
   const xs = pts.map(p => p[0]), ys = pts.map(p => p[1]);
   const size = Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys)) || 1;
   const cx = xs.reduce((a, b) => a + b) / pts.length, cy = ys.reduce((a, b) => a + b) / pts.length;
-  return pts.map(p => [(p[0] - cx) / size, (p[1] - cy) / size]);
+  return pts.map(p => [(p[0] - cx) / size, (p[1] - cy) / size, p[2]]);
 }
 
-const avgDistance = (a, b) => a.reduce((sum, p, i) => sum + Math.hypot(p[0] - b[i][0], p[1] - b[i][1]), 0) / a.length;
+const prepare = strokes => normalize(resample(strokes, CLOUD_POINTS));
 
-// Closed shapes can be started anywhere, and any shape can be drawn backwards
-function glyphVariants(glyph) {
-  const g = normalize(resample(glyph, RESAMPLE_POINTS));
-  const closed = Math.hypot(g[0][0] - g[g.length - 1][0], g[0][1] - g[g.length - 1][1]) < 0.2;
-  const shifts = closed ? [...g.keys()] : [0];
-  return [g, [...g].reverse()].flatMap(path => shifts.map(s => [...path.slice(s), ...path.slice(0, s)]));
+// Pair each point of a with the nearest unused point of b, starting at index `start`.
+// Points matched first weigh more, so a good match early counts for more.
+function weightedMatch(a, b, start) {
+  const n = a.length, used = new Array(n).fill(false);
+  let sum = 0;
+  for (let k = 0; k < n; k++) {
+    const i = (start + k) % n;
+    let best = Infinity, index = 0;
+    b.forEach((q, j) => { if (!used[j] && dist(a[i], q) < best) { best = dist(a[i], q); index = j; } });
+    used[index] = true;
+    sum += (1 - k / n) * best;
+  }
+  return sum;
 }
 
-function matchesGlyph(stroke, glyph) {
-  const s = normalize(resample(stroke, RESAMPLE_POINTS));
-  return glyphVariants(glyph).some(v => avgDistance(s, v) < MATCH_DISTANCE);
+// Average distance per point between two clouds (0 = identical)
+function cloudDistance(a, b) {
+  const n = a.length, step = Math.floor(Math.sqrt(n));
+  let best = Infinity;
+  for (let i = 0; i < n; i += step) best = Math.min(best, weightedMatch(a, b, i), weightedMatch(b, a, i));
+  return best / ((n + 1) / 2);
 }
+
+const matchesGlyph = (strokes, glyph) => cloudDistance(prepare(strokes), prepare(strokesOf(glyph))) < MATCH_DISTANCE;
 
 const glyphsFor = spell => state.glyphs[spell.name] || [GLYPHS[spell.glyph]];
 
 // ---- Casting flow ----
+function clearDrawing() {
+  clearTimeout(state.timer);
+  Object.assign(state, { strokes: [], stroke: [], drawing: false, settled: false });
+}
+
 const setNote = text => { $('note').textContent = text; };
 
 function resetCast() {
-  state.done = {}; state.offered.clear(); state.stroke = []; state.drawing = false;
+  state.done = {}; state.offered.clear(); clearDrawing();
   $('typed').value = '';
   renderStatus(); renderInventory();
 }
@@ -124,28 +146,33 @@ function cast() {
 }
 
 // ---- Custom glyphs: draw twice, saved in localStorage ----
-const toTemplate = stroke => normalize(resample(stroke, RESAMPLE_POINTS)).map(p => p.map(v => +v.toFixed(3)));
+// Store a gesture as a small, normalised point cloud grouped back into strokes
+function toTemplate(strokes) {
+  const groups = [];
+  prepare(strokes).forEach(([x, y, id]) => (groups[id] = groups[id] || []).push([+x.toFixed(3), +y.toFixed(3)]));
+  return groups.filter(Boolean);
+}
 
 function toggleRecording() {
   if (!state.spell || !needs('S') || state.anim) return;
-  state.recording = state.recording ? null : { strokes: [] };
-  state.stroke = []; state.done.S = false;
-  setNote(state.recording ? 'Draw your glyph (1 of 2).' : '');
+  state.recording = state.recording ? null : { gestures: [] };
+  clearDrawing(); state.done.S = false;
+  setNote(state.recording ? 'Draw your glyph (1 of 2). Pause when finished.' : '');
   renderStatus();
 }
 
-function recordStroke() {
-  const strokes = state.recording.strokes;
-  if (state.stroke.length < MIN_STROKE_POINTS) { state.stroke = []; return setNote('Too short. Draw it again.'); }
-  strokes.push(state.stroke.map(p => p.slice()));
-  if (strokes.length === 1) return setNote('Now draw it once more (2 of 2).');
-  if (matchesGlyph(strokes[1], strokes[0])) {
-    state.glyphs[state.spell.name] = strokes.map(toTemplate);
-    state.recording = null; state.stroke = [];
+function recordGesture() {
+  const gestures = state.recording.gestures;
+  gestures.push(state.strokes);
+  if (gestures.length === 1) return setNote('Now draw it once more (2 of 2).');
+  if (matchesGlyph(gestures[1], gestures[0])) {
+    state.glyphs[state.spell.name] = gestures.map(toTemplate);
+    state.recording = null;
+    clearDrawing();
     saveProgress(); renderSpells();
     setNote('Custom glyph saved. Draw it to cast.');
   } else {
-    state.recording.strokes = [];
+    state.recording.gestures = [];
     setNote('The two drawings differ too much. Start again (1 of 2).');
   }
 }
@@ -153,9 +180,23 @@ function recordStroke() {
 function resetGlyph() {
   if (!state.spell) return;
   delete state.glyphs[state.spell.name];
-  state.recording = null; state.stroke = []; state.done.S = false;
+  state.recording = null; clearDrawing(); state.done.S = false;
   saveProgress(); renderSpells(); renderStatus();
   setNote('Default glyph restored.');
+}
+
+// Runs after the player pauses: all strokes so far count as one gesture
+function finishGesture() {
+  if (!state.spell || state.anim || !state.strokes.length) return;
+  if (state.strokes.flat().length < MIN_GESTURE_POINTS) { clearDrawing(); return setNote('Too short. Draw it again.'); }
+  state.settled = true;
+  if (state.recording) recordGesture();
+  else {
+    state.done.S = glyphsFor(state.spell).some(g => matchesGlyph(state.strokes, g));
+    setNote(state.done.S ? 'Gesture accepted.' : 'Gesture not recognised. Draw it again.');
+    if (!state.done.S) clearDrawing();
+  }
+  renderStatus();
 }
 
 // ---- Spell picker: filter by level, tick the spells you know ----
@@ -421,14 +462,14 @@ function drawRune() {
 // The glyph hint is always shown until the gesture is accepted
 function drawHint() {
   if (!state.spell || !needs('S') || state.done.S || state.recording) return;
-  const g = normalize(resample(glyphsFor(state.spell)[0], RESAMPLE_POINTS));
+  const g = prepare(strokesOf(glyphsFor(state.spell)[0]));
   fill(255, 255, 255, 80);
   g.forEach((p, i) => i % 2 === 0 && px(pad.cx + p[0] * pad.size * HINT_RATIO, pad.cy + p[1] * pad.size * HINT_RATIO));
 }
 
 function drawStroke() {
   fill(STROKE_COLOR);
-  state.stroke.forEach(p => px(p[0], p[1], PX * 2));
+  [...state.strokes, state.stroke].forEach(s => s.forEach(p => px(p[0], p[1], PX * 2)));
 }
 
 // The typed incantation appears with the animation
@@ -480,7 +521,14 @@ const inPad = () => mouseX >= pad.x && mouseX < pad.x + pad.w && mouseY >= pad.y
 const canDraw = () => state.spell && (state.recording || needs('S')) && !state.anim && inPad();
 
 function mousePressed() {
-  if (canDraw()) { state.drawing = true; state.stroke = [[mouseX, mouseY]]; }
+  if (!canDraw()) return;
+  clearTimeout(state.timer);                       // still drawing the same gesture
+  if (state.settled) {                             // otherwise start a fresh gesture
+    state.strokes = []; state.settled = false;
+    if (!state.recording) { state.done.S = false; renderStatus(); }
+  }
+  state.drawing = true;
+  state.stroke = [[mouseX, mouseY]];
 }
 
 function mouseDragged() {
@@ -490,11 +538,7 @@ function mouseDragged() {
 function mouseReleased() {
   if (!state.drawing) return;
   state.drawing = false;
-  if (state.recording) recordStroke();
-  else {
-    state.done.S = state.stroke.length >= MIN_STROKE_POINTS && glyphsFor(state.spell).some(g => matchesGlyph(state.stroke, g));
-    setNote(state.done.S ? 'Gesture accepted.' : 'Gesture not recognised. Draw it again.');
-    if (!state.done.S) state.stroke = [];
-  }
-  renderStatus();
+  state.strokes.push(state.stroke);
+  state.stroke = [];
+  state.timer = setTimeout(finishGesture, STROKE_PAUSE_MS);
 }
