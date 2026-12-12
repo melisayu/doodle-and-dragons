@@ -12,14 +12,65 @@ const MAX_WORDS_LENGTH = 60;               // longest incantation a player can t
 let W, H, CX, CY;                          // full-screen canvas size and centre
 const pad = {};                            // sketchpad rectangle in canvas units
 
-// ---- Saved data (localStorage) ----
+// ---- Saved data (localStorage) and spellbook files ----
+// A spellbook is { format, version, known, glyphs, words }
 const STORE_KEY = 'spellcaster.v1';
-const loadSaved = () => { try { return JSON.parse(localStorage.getItem(STORE_KEY)) || {}; } catch { return {}; } };
+const BOOK_FORMAT = 'dnd-spellcaster-spellbook';   // marks a file as one of our spellbooks
+const BOOK_VERSION = 1;
+const BOOK_FILENAME = 'spellbook.json';
+const JSON_INDENT = 2;
+const POINT_SIZE = 2;                              // a point is [x, y]
+
+// Shape checks, so a damaged or hand-edited file cannot break the app
+const isPoint = p => Array.isArray(p) && p.length === POINT_SIZE && p.every(Number.isFinite);
+const isStroke = s => Array.isArray(s) && s.length > 0 && s.every(isPoint);
+const isTemplate = t => Array.isArray(t) && t.length > 0 && (isStroke(t) || t.every(isStroke));
+
+// Keep only what we understand: known spell names, valid glyphs, short text
+function cleanBook(data) {
+  const book = data && typeof data === 'object' ? data : {};
+  const names = new Set(SPELLS.map(spell => spell.name));
+  const pick = (obj, isValid) => Object.fromEntries(
+    Object.entries(obj && typeof obj === 'object' ? obj : {}).filter(([name, value]) => names.has(name) && isValid(value)));
+  return {
+    known: (Array.isArray(book.known) ? book.known : []).filter(name => names.has(name)),
+    glyphs: pick(book.glyphs, g => Array.isArray(g) && g.length > 0 && g.every(isTemplate)),
+    words: pick(book.words, w => typeof w === 'string' && w.trim() && w.length <= MAX_WORDS_LENGTH),
+  };
+}
+
+function loadSaved() {
+  try { return cleanBook(JSON.parse(localStorage.getItem(STORE_KEY))); }
+  catch { return cleanBook({}); }
+}
+
 const saved = loadSaved();
 
+const currentBook = () => ({
+  format: BOOK_FORMAT, version: BOOK_VERSION,
+  known: [...state.known], glyphs: state.glyphs, words: state.words,
+});
+
 function saveProgress() {
-  try { localStorage.setItem(STORE_KEY, JSON.stringify({ known: [...state.known], glyphs: state.glyphs, words: state.words })); }
-  catch { /* storage unavailable: the app still works, it just won't remember */ }
+  try { localStorage.setItem(STORE_KEY, JSON.stringify(currentBook())); }
+  catch { /* storage unavailable: the app still works, it just will not remember */ }
+}
+
+// Export: download the spellbook as a file
+function downloadBook() {
+  const blob = new Blob([JSON.stringify(currentBook(), null, JSON_INDENT)], { type: 'application/json' });
+  const link = Object.assign(document.createElement('a'), { href: URL.createObjectURL(blob), download: BOOK_FILENAME });
+  link.click();
+  URL.revokeObjectURL(link.href);
+}
+
+// Import: read a file and return a cleaned spellbook (rejects if it is not one)
+function readBook(file) {
+  return file.text().then(text => {
+    const data = JSON.parse(text);
+    if (data.format !== BOOK_FORMAT) throw new Error('not a spellbook');
+    return cleanBook(data);
+  });
 }
 
 const state = {
@@ -28,9 +79,9 @@ const state = {
   strokes: [], stroke: [], drawing: false, settled: false, timer: null,   // the gesture being drawn
   recording: null,                          // { gestures: [] } while drawing a custom glyph
   editing: false, levelFilter: 'all',
-  known: new Set(saved.known || []),        // spells the player picked
-  glyphs: saved.glyphs || {},               // custom glyphs: spell name -> two templates
-  words: saved.words || {},                 // custom incantations: spell name -> text
+  known: new Set(saved.known),        // spells the player picked
+  glyphs: saved.glyphs,               // custom glyphs: spell name -> two templates
+  words: saved.words,                 // custom incantations: spell name -> text
 };
 
 const $ = id => document.getElementById(id);
@@ -217,6 +268,23 @@ function resetWords() {
   delete state.words[state.spell.name];
   saveProgress(); renderSpells(); renderStatus();
   setNote('Default incantation restored.');
+}
+
+// ---- Spellbook import ----
+function applyBook(book) {
+  Object.assign(state, { known: new Set(book.known), glyphs: book.glyphs, words: book.words, spell: null, recording: null });
+  resetCast();
+  saveProgress(); renderPicker(); renderSpells();
+}
+
+function importBook(e) {
+  const file = e.target.files[0];
+  e.target.value = '';                             // allows importing the same file again
+  if (!file) return;
+  readBook(file)
+    .then(applyBook)
+    .then(() => setNote('Spellbook imported.'))
+    .catch(() => setNote('That file is not a valid spellbook.'));
 }
 
 // ---- Spell picker: filter by level, tick the spells you know ----
@@ -525,6 +593,9 @@ function setup() {
   $('saveWords').onclick = saveWords;
   $('resetWords').onclick = resetWords;
   $('typed').maxLength = MAX_WORDS_LENGTH;
+  $('exportBook').onclick = downloadBook;
+  $('importBook').onclick = () => $('importFile').click();
+  $('importFile').onchange = importBook;
   setupPicker();
   renderPicker(); renderSpells(); renderInventory(); renderStatus();
 }

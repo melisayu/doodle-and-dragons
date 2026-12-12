@@ -229,6 +229,16 @@
           <div id="pickList"></div>
         </div>
         <div id="spells"></div>
+        <div class="tools">
+          <button id="exportBook" class="small">Export spellbook</button>
+          <button id="importBook" class="small">Import spellbook</button>
+          <input
+            type="file"
+            id="importFile"
+            accept=".json,application/json"
+            hidden
+          />
+        </div>
       </section>
 
       <section>
@@ -247,12 +257,7 @@
           <button id="resetGlyph" class="small" disabled>Reset glyph</button>
         </div>
         <p id="note"></p>
-        <input
-          type="text"
-          id="typed"
-          maxlength="60"
-          placeholder="Type your incantation"
-        />
+        <input type="text" id="typed" placeholder="Type your incantation" />
         <div class="tools">
           <button id="saveWords" class="small" disabled>
             Save as my words
