@@ -16,11 +16,12 @@ const SPRITES = {
 };
 
 // ---- Gesture glyphs: minimal shapes in unit coordinates ----
-const TAU = Math.PI * 2;
-const curve = (n, f) => Array.from({ length: n }, (_, i) => f(i / (n - 1)));
-const rotate = (pts, a) => pts.map(([x, y]) => [x * Math.cos(a) - y * Math.sin(a), x * Math.sin(a) + y * Math.cos(a)]);
+const ALMOND_POINTS = 40;
+const SPIKE_POINTS = 17;   // 8 spikes = 16 segments + closing point
+
+const sampleCurve = (n, f) => Array.from({ length: n }, (_, i) => f(i / (n - 1)));
 // Closed almond outline: out along the top, back along the bottom
-const almond = k => curve(40, t => {
+const almond = k => sampleCurve(ALMOND_POINTS, t => {
   const u = t < .5 ? t * 2 : 2 - t * 2;
   return [u, (t < .5 ? -1 : 1) * Math.sin(Math.PI * u) * k];
 });
@@ -30,9 +31,9 @@ const GLYPHS = {
   shield: [[0, 0], [1, 0], [1, .6], [.5, 1], [0, .6], [0, 0]],
   arrow: [[0, .5], [.6, .5], [.45, .3], [.6, .5], [.45, .7], [.6, .5], [.8, .3], [.9, .5], [.8, .7]],
   zzz: [[0, 0], [1, 0], [0, 1], [1, 1]],
-  spikes: Array.from({ length: 17 }, (_, i) => {
-    const r = i % 2 ? .6 : 1, a = i / 16 * TAU;
-    return [Math.cos(a) * r, Math.sin(a) * r];
+  spikes: Array.from({ length: SPIKE_POINTS }, (_, i) => {
+    const radius = i % 2 ? .6 : 1, angle = i / (SPIKE_POINTS - 1) * FULL_TURN;
+    return [Math.cos(angle) * radius, Math.sin(angle) * radius];
   }),
 };
 
