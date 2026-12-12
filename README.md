@@ -17,7 +17,7 @@ This tool is for DMs (Dungeon Masters) and players (more specifically spellcaste
   - **Material:** tick the items you own, then click the item the spell needs.
 - Keeps an **inventory** so you can see what you have, and which spells you can't cast yet.
 - Plays a **full-screen animation** (a few seconds) unique to each spell, with your typed words appearing on screen.
-  Current spells (all 1st level): Detect Magic, Mage Armor, Magic Missile, Sleep, Thunderwave.
+  Current spells available (1st level): Detect Magic, Mage Armor, Magic Missile, Sleep, Thunderwave.
 
 <img width="2979" height="1665" alt="image" src="https://github.com/user-attachments/assets/df7e91d4-e56f-402f-9692-ee294c11f69b" />
 
