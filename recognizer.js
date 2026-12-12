@@ -1,6 +1,5 @@
 // ---- $P point-cloud recognizer (multi-stroke) ----
 // A gesture is a list of strokes; a stroke is a list of [x, y] points.
-// Pure functions only.
 
 const strokesOf = glyph => Array.isArray(glyph[0][0]) ? glyph : [glyph];   // one stroke or several
 const distance = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);

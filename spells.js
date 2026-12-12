@@ -3,6 +3,8 @@ const ITEMS = Object.fromEntries([
   ['feather', 'Feather', 'feather', '#f2f2ff'], ['sand', 'Fine sand', 'pile', '#e8d28a'],
   ['petals', 'Rose petals', 'leaf', '#ff7aa8'], ['cricket', 'Cricket', 'bug', '#5a5a3a'],
   ['leather', 'Cured leather', 'sheet', '#8a5a3a'], ['incense', 'Incense', 'stick', '#a67c52'],
+  ['rotten', 'Rotten food', 'pile', '#8a9a3a'], ['charcoal', 'Charcoal', 'pile', '#5a5a66'],
+  ['herbs', 'Herbs', 'leaf', '#6aa84f'],
 ].map(([id, name, shape, color]) => [id, { id, name, shape, color }]));
 
 // 8x8 sprites: 1 = item colour, 2 = outline, 3 = highlight
@@ -16,15 +18,32 @@ const SPRITES = {
 };
 
 // ---- Gesture glyphs: minimal shapes in unit coordinates ----
+// A glyph is one stroke (a list of [x, y] points) or several strokes (a list of those lists).
 const ALMOND_POINTS = 40;
-const SPIKE_POINTS = 17;   // 8 spikes = 16 segments + closing point
+const SPIKE_POINTS = 17;      // 8 spikes = 16 segments + closing point
+const CHIN_POINTS = 9;
+const DROP_SIZE = 0.09;
 
 const sampleCurve = (n, f) => Array.from({ length: n }, (_, i) => f(i / (n - 1)));
+
 // Closed almond outline: out along the top, back along the bottom
 const almond = k => sampleCurve(ALMOND_POINTS, t => {
   const u = t < .5 ? t * 2 : 2 - t * 2;
   return [u, (t < .5 ? -1 : 1) * Math.sin(Math.PI * u) * k];
 });
+
+// A small closed teardrop centred on (cx, cy)
+const droplet = (cx, cy) => [
+  [cx, cy - DROP_SIZE], [cx + DROP_SIZE * .6, cy + DROP_SIZE * .5], [cx, cy + DROP_SIZE],
+  [cx - DROP_SIZE * .6, cy + DROP_SIZE * .5], [cx, cy - DROP_SIZE],
+];
+
+// Cat head: two ears on top, a round chin underneath
+const catHead = () => [
+  [0, 0], [.25, .2], [.75, .2], [1, 0],
+  ...sampleCurve(CHIN_POINTS, t => [.5 + .5 * Math.cos(t * Math.PI), .55 + .45 * Math.sin(t * Math.PI)]),
+  [0, 0],
+];
 
 const GLYPHS = {
   eye: almond(.3),
@@ -35,8 +54,16 @@ const GLYPHS = {
     const radius = i % 2 ? .6 : 1, angle = i / (SPIKE_POINTS - 1) * FULL_TURN;
     return [Math.cos(angle) * radius, Math.sin(angle) * radius];
   }),
+  // A "W" with a droplet above each of its three upper points (4 strokes)
+  droplets: [
+    [[0, .4], [.25, 1], [.5, .5], [.75, 1], [1, .4]],
+    droplet(0, .15), droplet(.5, .15), droplet(1, .15),
+  ],
+  cat: catHead(),
 };
 
+// Spell text. Acid Stream is not in the SRD: its description is a short paraphrase
+// of the Unearthed Arcana version, so replace it with your own source if you have one.
 const SRD = {
  "Detect Magic": {
   "level": 1,
@@ -133,6 +160,47 @@ const SRD = {
    "In addition, unsecured objects that are completely within the area of effect are automatically pushed 10 feet away from you by the spell’s effect, and the spell emits a thunderous boom audible out to 300 feet."
   ],
   "higher": "When you cast this spell using a spell slot of 2nd level or higher, the damage increases by 1d8 for each slot level above 1st."
+ },
+ "Acid Stream": {
+  "level": 1,
+  "school": "Evocation",
+  "time": "1 action",
+  "range": "Self (30-foot line)",
+  "duration": "Concentration, up to 1 minute",
+  "ritual": false,
+  "concentration": true,
+  "components": [
+   "V",
+   "S",
+   "M"
+  ],
+  "material": "A bit of rotten food.",
+  "desc": [
+   "A stream of acid shoots out from you in a line 30 feet long and 5 feet wide, in a direction you choose. Each creature in the line must make a Dexterity saving throw. On a failed save, the creature is covered in acid for the duration.",
+   "A creature covered in the acid takes 3d4 acid damage at the start of each of its turns."
+  ],
+  "higher": "When you cast this spell using a spell slot of 2nd level or higher, the damage increases by 1d4 for each slot level above 1st."
+ },
+ "Find Familiar": {
+  "level": 1,
+  "school": "Conjuration",
+  "time": "1 hour",
+  "range": "10 feet",
+  "duration": "Instantaneous",
+  "ritual": true,
+  "concentration": false,
+  "components": [
+   "V",
+   "S",
+   "M"
+  ],
+  "material": "10 gp worth of charcoal, incense, and herbs that must be consumed by fire in a brass brazier.",
+  "desc": [
+   "You gain the service of a familiar, a spirit that takes an animal form of your choice, such as a bat, cat, owl, raven, or weasel. The familiar has the statistics of that animal, but it is a celestial, fey, or fiend (your choice) instead of a beast. If you already have a familiar, the spell turns it into a new form.",
+   "Your familiar acts independently of you but obeys your commands, and it can’t attack. While it is within 100 feet of you, you can communicate with it telepathically, and you can use your action to see through its eyes and hear through its ears until the start of your next turn.",
+   "When you cast a spell with a range of touch, your familiar can deliver the touch as if it had cast the spell."
+  ],
+  "higher": ""
  }
 };
 
@@ -144,6 +212,8 @@ const SPELLS = [
   ['Magic Missile', 'VS', '', 'Missilia arcana', 'arrow', 'missile'],
   ['Sleep', 'VSM', 'sand|petals|cricket', 'Somnus venit', 'zzz', 'sleep'],
   ['Thunderwave', 'VS', '', 'Tonitrus unda', 'spikes', 'thunder'],
+  ['Acid Stream', 'VSM', 'rotten', 'Acidum fluit', 'droplets', 'acid'],
+  ['Find Familiar', 'VSM', 'charcoal,incense,herbs', 'Famulus veni', 'cat', 'familiar'],
 ].map(([name, comps, mats, words, glyph, anim]) => ({
   name, comps, words, glyph, anim, ...SRD[name],
   mats: mats ? mats.split(',').map(group => group.split('|')) : [],

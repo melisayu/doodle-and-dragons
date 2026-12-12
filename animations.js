@@ -23,6 +23,24 @@ function drawLetterZ(x, y, steps) {
   }
 }
 
+// Tinted sky with twinkling stars; used by the sleep and familiar animations
+const NIGHT = { alpha: 0.85, stars: 60, twinkleSpeed: 30, bigStarEvery: 7 };
+
+function drawNightSky(t, e, skyColor) {
+  fill(rgba(skyColor, NIGHT.alpha * e)); rect(0, 0, W, H);
+  for (let i = 0; i < NIGHT.stars; i++) {
+    fill(rgba('#ffffff', (0.5 + 0.5 * Math.sin(t * NIGHT.twinkleSpeed + i)) * e));
+    px(hash(i) * W, hash(i + NIGHT.stars) * H * 0.8, i % NIGHT.bigStarEvery ? PX : PX * 2);
+  }
+}
+
+// Draw a picture made of rows of text: '#' is a filled cell, anything else is empty
+function drawPixelArt(rows, x, y, cell) {
+  rows.forEach((row, j) => [...row].forEach((ch, i) => {
+    if (ch === '#') rect(Math.floor((x + i * cell) / PX) * PX, Math.floor((y + j * cell) / PX) * PX, cell, cell);
+  }));
+}
+
 // ---- Settings for each animation ----
 const DETECT = {
   coarseCell: 48, bright: '#6ad0ff', dim: '#3a3a8f', brightAbove: 0.6, dimAbove: -0.2,
@@ -35,8 +53,30 @@ const MISSILE = {
   trailLength: 8, trailGap: 4, trailColor: '#c08aff',
   arcHalfAngle: 1, arcStep: 0.1, arcRadius: 40, ringPoints: 8, ringRadius: 30,
 };
+const ACID = {
+  color: '#f4e842', tint: '#5a6a10', tintAlpha: 0.18,
+  drops: 80, minFalls: 2, maxFalls: 4,           // how many times a drop crosses the screen
+  tailLength: 3, tailGap: PX * 2,
+};
+// A cat in profile facing right. The two frames differ only in the legs.
+const CAT_BODY = [
+  '............#..#',
+  '#...........####',
+  '#...........####',
+  '.#############..',
+  '..############..',
+  '..############..',
+];
+const CAT_LEGS = [
+  ['..#..#....#..#..', '..#..#....#..#..'],
+  ['...#..#..#..#...', '...#..#..#..#...'],
+];
+const FAMILIAR = {
+  sky: '#3a2a6a', shadow: '#05030f', shadowAlpha: 0.95,
+  cell: PX * 2, groundY: 0.72, stepsPerAnimation: 16,
+};
 const SLEEP = {
-  sky: '#0a0a2a', skyAlpha: 0.85, stars: 60, twinkleSpeed: 30, bigStarEvery: 7,
+  sky: '#0a0a2a',
   moon: '#ffeeaa', moonX: 0.78, moonY: 0.25, moonRadius: 22, moonBiteX: 9, moonBiteY: -4, moonRim: 3,
   zColor: '#cfd8ff', zCount: 3, zRiseSpeed: 2, zRiseHeight: 80, zSway: 4, zStartSize: 3, zGrowth: 2,
   shootingSpeed: 1.5, shootingTail: 8,
@@ -109,12 +149,7 @@ const ANIMATIONS = {
   // Night sky: twinkling stars, a crescent moon, rising Zs, a shooting star
   sleep(t) {
     const e = envelope(t);
-    fill(rgba(SLEEP.sky, SLEEP.skyAlpha * e)); rect(0, 0, W, H);
-
-    for (let i = 0; i < SLEEP.stars; i++) {
-      fill(rgba('#ffffff', (0.5 + 0.5 * Math.sin(t * SLEEP.twinkleSpeed + i)) * e));
-      px(hash(i) * W, hash(i + SLEEP.stars) * H * 0.8, i % SLEEP.bigStarEvery ? PX : PX * 2);
-    }
+    drawNightSky(t, e, SLEEP.sky);
 
     const moonX = W * SLEEP.moonX, moonY = H * SLEEP.moonY, r = SLEEP.moonRadius;
     fill(rgba(SLEEP.moon, e));
@@ -159,5 +194,33 @@ const ANIMATIONS = {
       }
     }
     fill(rgba(THUNDER.color, 1 - t)); ring(CX, CY, t * W * THUNDER.ringSpeed, PX * 2);
+  },
+
+  // Rain of yellow acid drops, each with a short fading tail
+  acid(t) {
+    const e = envelope(t);
+    fill(rgba(ACID.tint, ACID.tintAlpha * e)); rect(0, 0, W, H);
+    for (let i = 0; i < ACID.drops; i++) {
+      const x = hash(i) * W;
+      const falls = lerp(ACID.minFalls, ACID.maxFalls, hash(i + ACID.drops));
+      const y = ((t * falls + hash(i + ACID.drops * 2)) % 1) * H;   // wraps back to the top
+      for (let s = 0; s <= ACID.tailLength; s++) {
+        fill(rgba(ACID.color, (1 - s / (ACID.tailLength + 1)) * e));
+        px(x, y - s * ACID.tailGap, s === 0 ? PX * 2 : PX);
+      }
+    }
+  },
+
+  // Twinkling dusk sky; a cat shadow walks from the left edge to the right edge
+  familiar(t) {
+    const e = envelope(t);
+    drawNightSky(t, e, FAMILIAR.sky);
+    const frame = Math.floor(t * FAMILIAR.stepsPerAnimation) % CAT_LEGS.length;
+    const rows = [...CAT_BODY, ...CAT_LEGS[frame]];
+    const catWidth = CAT_BODY[0].length * FAMILIAR.cell;
+    const x = lerp(-catWidth, W, t);
+    const y = H * FAMILIAR.groundY - rows.length * FAMILIAR.cell;
+    fill(rgba(FAMILIAR.shadow, FAMILIAR.shadowAlpha * e));
+    drawPixelArt(rows, x, y, FAMILIAR.cell);
   },
 };

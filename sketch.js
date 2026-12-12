@@ -1,23 +1,28 @@
+// Load order: config.js, spells.js, recognizer.js, animations.js, sketch.js
+
 let W, H, CX, CY;                    // full-screen canvas size and centre (canvas units)
 const pad = {};                      // sketchpad rectangle in canvas units
 
 // ---- Saved data (localStorage) and spellbook files ----
-// A spellbook is { format, version, known, glyphs, words }
+// A spellbook is { format, version, known, owned, glyphs, words }
 
 // Shape checks, so a damaged or hand-edited file cannot break the app
 const isPoint = p => Array.isArray(p) && p.length === POINT_SIZE && p.every(Number.isFinite);
 const isStroke = s => Array.isArray(s) && s.length > 0 && s.every(isPoint);
 const isTemplate = t => Array.isArray(t) && t.length > 0 && (isStroke(t) || t.every(isStroke));
 
-// Keep only what we understand: known spell names, valid glyphs, short text
+// Keep only what we understand: known spell names, known items, valid glyphs, short text
+// A book without an inventory (older saves) gets the default one
 function cleanBook(data) {
   const book = data && typeof data === 'object' ? data : {};
   const names = new Set(SPELLS.map(spell => spell.name));
+  const itemIds = new Set(Object.keys(ITEMS));
   const pick = (obj, isValid) => Object.fromEntries(
     Object.entries(obj && typeof obj === 'object' ? obj : {})
       .filter(([name, value]) => names.has(name) && isValid(value)));
   return {
     known: (Array.isArray(book.known) ? book.known : []).filter(name => names.has(name)),
+    owned: Array.isArray(book.owned) ? book.owned.filter(id => itemIds.has(id)) : DEFAULT_OWNED,
     glyphs: pick(book.glyphs, g => Array.isArray(g) && g.length > 0 && g.every(isTemplate)),
     words: pick(book.words, w => typeof w === 'string' && w.trim() && w.length <= MAX_WORDS_LENGTH),
   };
@@ -38,7 +43,7 @@ const state = {
   recording: null,                   // { gestures: [] } while drawing a custom glyph
   editing: false, levelFilter: 'all',
   // what the player owns and has saved
-  owned: new Set(['feather', 'incense', 'petals', 'cricket', 'sand']),
+  owned: new Set(saved.owned),       // items in the inventory
   known: new Set(saved.known),       // spells the player picked
   glyphs: saved.glyphs,              // custom glyphs: spell name -> two templates
   words: saved.words,                // custom incantations: spell name -> text
@@ -46,7 +51,7 @@ const state = {
 
 const currentBook = () => ({
   format: BOOK_FORMAT, version: BOOK_VERSION,
-  known: [...state.known], glyphs: state.glyphs, words: state.words,
+  known: [...state.known], owned: [...state.owned], glyphs: state.glyphs, words: state.words,
 });
 
 function saveProgress() {
@@ -216,7 +221,10 @@ function resetWords() {
 
 // ---- Spellbook import ----
 function applyBook(book) {
-  Object.assign(state, { known: new Set(book.known), glyphs: book.glyphs, words: book.words, spell: null, recording: null });
+  Object.assign(state, {
+    known: new Set(book.known), owned: new Set(book.owned), glyphs: book.glyphs, words: book.words,
+    spell: null, recording: null,
+  });
   resetCast();
   saveProgress();
   renderPicker();
@@ -269,7 +277,7 @@ function setupPicker() {
 }
 
 // ---- Rendering the page (spell tome, inventory, status) ----
-// Expandable description
+// Expandable official description
 function infoHtml(s) {
   const tags = [s.school, s.ritual && 'Ritual', s.concentration && 'Concentration'].filter(Boolean).join(' · ');
   const extra = [...s.comps].filter(c => !s.components.includes(c)).map(c => COMPONENT_NAMES[c]);
@@ -335,6 +343,7 @@ function toggleOwned(item, owned) {
   if (owned) state.owned.add(item.id);
   else { state.owned.delete(item.id); state.offered.delete(item.id); }
   if (state.spell) updateMaterialDone();
+  saveProgress();
   renderInventory();
   renderSpells();
   renderStatus();
