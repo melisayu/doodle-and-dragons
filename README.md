@@ -1,5 +1,7 @@
 # Doodle & Dragons - DnD Spellcaster
 
+live version: https://doodle-and-dragons.vercel.app/
+
 This is a pixel-art spellbook for Dungeon & Dragons, a cooperative fantasy TTRPG (TableTop Role-Playing Game) game where players team up and play as fantasy heroes going on quests to tell an ongoing story, built with p5.js. DnD has 12 core hero classes, and more than half of them are spellcasters who use magic in totally different way. This tool is specifically for spellcasters.
 
 To cast a spell you do what a real caster does: draw a gesture (somatic - S), speak your incantation (verbal - V), and offer the right item (material - M). If everything is in place, the whole screen will show a unique spell animation.
