@@ -100,4 +100,5 @@ What a user can create is a personal spellbook, their own symbols with multi-str
 | `recognizer.js` | $P gesture recognizer, pure functions                                                       |
 | `animations.js` | One function per spell effect, plus small drawing helpers                                   |
 | `sketch.js`     | The p5 sketch and the interface: state, casting flow, spell picker, custom glyphs and words |
+| `config.js`     | Tunable numbers for display, sketchpad, gesture recognizer, sprite and text, saved data and files, and names                                                                         |
 | `examples/`     | Example spellbooks                                                                          |
