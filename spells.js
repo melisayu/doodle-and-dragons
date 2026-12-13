@@ -62,8 +62,7 @@ const GLYPHS = {
   cat: catHead(),
 };
 
-// Spell text. Acid Stream is not in the SRD: its description is a short paraphrase
-// of the Unearthed Arcana version, so replace it with your own source if you have one.
+// Spell text. Acid Stream is not in the SRD: its description is a short paraphrase of the Unearthed Arcana version
 const SRD = {
  "Detect Magic": {
   "level": 1,

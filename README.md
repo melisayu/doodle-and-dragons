@@ -16,7 +16,6 @@ Players choose their own spellbook, draw their own multi-stroke symbols, write t
 3. [Technical requirements and decisions](#3-technical-requirements-and-decisions)
 4. [The creative tool and examples](#4-the-creative-tool-and-examples)
 5. [How the code works](#5-how-the-code-works)
-6. [Extending it](#6-extending-it)
 
 ## 1. Users and user requirements
 
@@ -49,7 +48,7 @@ This tool is for DMs (Dungeon Masters) and players (more specifically spellcaste
 
 ### How to use it
 
-1. Open `index.html` in a browser (double-click, or run `python3 -m http.server` in the folder and open `http://localhost:8000`) or just use live-server from your code editor. An internet connection is needed for p5.js.
+1. Open `index.html` in a laptop/desktop browser (double-click, or run `python3 -m http.server` in the folder and open `http://localhost:8000`) or just use live-server from your code editor. An internet connection is needed for p5.js.
 2. **Choose your spells.** Press _Choose spells_, pick a level in the filter, tick spells, press _Done_.
 3. **Click a spell** to select it. It expands to show the official description. Click again to collapse.
 4. **Draw the glyph** in the sketchpad. A faint dotted hint shows the shape. Lift your pen between strokes if the symbol has several, then **pause about a second**. The _Somatic_ tag turns green when it is accepted.
@@ -63,9 +62,35 @@ You can personalize your own experience when using this tool.
 
 - Draw my own glyph -> You an draw your symbol twice (any number of strokes). Saved if both drawings match.
 - Reset glyph -> A default symbol is provided, so you can go back to the default symbol anytime.
-- Save as my words ->
-- Reset words ->
-- Export spellbook ->
-- Import spellbook ->
+- Save as my words -> Saves the text in the box as this spell's incantation words
+- Reset words -> Back to the default incantation
+- Export spellbook -> Download spellbook.json with your spells, (custom) glyphs and (custom) words
+- Import spellbook -> Loads a spellbook.json and replaces your current spellbook.
 
-## Technical requirements
+## 3. Technical requirements and decisions
+
+- Runs in a desktop or laptop browser. Mobile browser is untested
+- p5.js is the only external library
+- Pixel-art look
+- Effects cover the whole screen while the drawing area stays a normal part of the page
+- Gesture recognition works for several strokes and rough hand drawing
+- Easy to extend: a new spell is data plus one animation function
+
+## 4. The creative tool and examples
+
+What a user can create is a personal spellbook, their own symbols with multi-stroke drawings, and their own incantations. User can create a shareable file for all of it. Spell effects stay fixed, but user decides how casting looks and feels to perform.
+
+### Example spellbooks
+
+## 5. How the code works
+
+### Files
+
+| File            | Responsibility                                                                              |
+| --------------- | ------------------------------------------------------------------------------------------- |
+| `index.html`    | Page layout and pixel-style CSS                                                             |
+| `spells.js`     | Data only: items, sprites, default glyphs, spell text, the spell list                       |
+| `recognizer.js` | $P gesture recognizer, pure functions                                                       |
+| `animations.js` | One function per spell effect, plus small drawing helpers                                   |
+| `sketch.js`     | The p5 sketch and the interface: state, casting flow, spell picker, custom glyphs and words |
+| `examples/`     | Example spellbooks                                                                          |
