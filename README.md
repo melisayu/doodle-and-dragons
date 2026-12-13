@@ -81,6 +81,13 @@ You can personalize your own experience when using this tool.
 What a user can create is a personal spellbook, their own symbols with multi-stroke drawings, and their own incantations. User can create a shareable file for all of it. Spell effects stay fixed, but user decides how casting looks and feels to perform.
 
 ### Example spellbooks
+<img width="2958" height="1660" alt="image" src="https://github.com/user-attachments/assets/b4bee7bb-6378-4418-88c8-ab841c9d114c" />
+[User can pick their own spells]
+
+<img width="2979" height="1660" alt="image" src="https://github.com/user-attachments/assets/329c1d1c-a106-491a-bd2c-fb39c389ec03" />
+[Custom animation fills the screen on casting]
+
+
 
 ## 5. How the code works
 
